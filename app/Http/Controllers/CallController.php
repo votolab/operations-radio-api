@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CallController extends Controller
 {
@@ -178,6 +179,105 @@ class CallController extends Controller
                 'next' => $this->buildNextLink($request, $nextCursor, $limit),
             ],
         ]);
+    }
+
+    /**
+     * @return BinaryFileResponse|JsonResponse
+     */
+    public function downloadAudio(string $callId)
+    {
+        $audioId = $this->parseAudioId($callId);
+
+        if ($audioId === null) {
+            return $this->audioNotFoundResponse();
+        }
+
+        $connection = $this->ensureWorkerConnection();
+
+        $audio = DB::connection($connection)
+            ->table('audio')
+            ->select(['id', 'storage_path'])
+            ->whereNull('archived_at')
+            ->where('id', $audioId)
+            ->first();
+
+        if ($audio === null || empty($audio->storage_path)) {
+            return $this->audioNotFoundResponse();
+        }
+
+        $mediaRoot = $this->resolveMediaRoot();
+
+        if ($mediaRoot === null) {
+            return response()->json([
+                'error' => 'media root misconfigured',
+            ], 500);
+        }
+
+        $fullPath = $this->joinMediaPath($mediaRoot, (string) $audio->storage_path);
+
+        if (! is_file($fullPath)) {
+            return $this->audioNotFoundResponse();
+        }
+
+        $resolvedFile = realpath($fullPath);
+
+        if ($resolvedFile === false || ! $this->pathWithinRoot($resolvedFile, $mediaRoot)) {
+            return $this->audioNotFoundResponse();
+        }
+
+        $mimeType = mime_content_type($resolvedFile) ?: 'application/octet-stream';
+        $fileName = basename($resolvedFile);
+
+        return response()->download($resolvedFile, $fileName, [
+            'Content-Type' => $mimeType,
+        ]);
+    }
+
+    private function audioNotFoundResponse(): JsonResponse
+    {
+        return response()->json([
+            'error' => 'not found',
+        ], 404);
+    }
+
+    private function parseAudioId(string $callId): ?int
+    {
+        $normalized = trim($callId);
+
+        if ($normalized === '' || ! ctype_digit($normalized)) {
+            return null;
+        }
+
+        return (int) $normalized;
+    }
+
+    private function resolveMediaRoot(): ?string
+    {
+        $mediaRoot = env('MEDIA_ROOT');
+
+        if (! is_string($mediaRoot) || trim($mediaRoot) === '') {
+            return null;
+        }
+
+        $resolved = realpath($mediaRoot);
+
+        if ($resolved === false || ! is_dir($resolved)) {
+            return null;
+        }
+
+        return rtrim($resolved, DIRECTORY_SEPARATOR);
+    }
+
+    private function joinMediaPath(string $mediaRoot, string $storagePath): string
+    {
+        return $mediaRoot.DIRECTORY_SEPARATOR.ltrim($storagePath, DIRECTORY_SEPARATOR);
+    }
+
+    private function pathWithinRoot(string $path, string $mediaRoot): bool
+    {
+        $normalizedRoot = rtrim($mediaRoot, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
+
+        return str_starts_with($path, $normalizedRoot);
     }
 
     private function getLatestTranscriptsByAudioId(

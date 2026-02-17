@@ -20,8 +20,9 @@ Every example below uses the fully qualified URL so you can copy commands direct
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `https://api.votolab.com/or/v1/calls` | List the most recent calls in a collection, optionally filtering channels and transcription formats. |
+| GET | `https://api.votolab.com/or/v1/calls/{call_id}/audio` | Download the raw audio file for a specific call returned by the calls feed. |
 
-Currently the calls feed is the only public endpoint.
+
 
 ## Calls Feed
 
@@ -108,4 +109,36 @@ Replace `YOUR_TOKEN_FROM_SETTINGS` with the key copied from **Settings → API K
 | 422 | Missing required params or invalid filters | `{ "error": "invalid type", "message": "Unknown transcription type(s): foo" }` |
 
 Errors always include an `error` code and, when useful, an explanatory `message` plus additional context such as `invalid_types` or `invalid_channels`.
+
+## Call Audio Download
+
+```
+GET https://api.votolab.com/or/v1/calls/{call_id}/audio
+```
+
+Retrieves the binary audio file associated with a single call. The `call_id` path variable matches the `id` field returned by the `/or/v1/calls` listing endpoint.
+
+### Path Parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `call_id` | integer | Yes | Identifier of the call/audio row. Use the `id` from the calls feed response. |
+
+### Behavior
+
+- Successful requests return `200 OK` with the audio stream as an attachment. `Content-Type` reflects the detected media type (MP3, WAV, etc.) and `Content-Disposition` includes the original filename.
+- Requests must include the same `Authorization: Bearer <token>` header as other endpoints.
+- A `404` response is returned when the ID is unknown or when the referenced audio file no longer exists on disk.
+- Invalid or missing tokens result in `401 unauthorized`.
+
+### Sample cURL
+
+```bash
+curl \
+	-H "Authorization: Bearer YOUR_TOKEN_FROM_SETTINGS" \
+	-o call-49321.wav \
+	"https://api.votolab.com/or/v1/calls/49321/audio"
+```
+
+Replace `49321` with the `id` received from the calls feed.
 
