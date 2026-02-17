@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 
 class RequireOrBearerToken
 {
+    public const REQUEST_USER_KEY = 'or.api.user';
+
     public function __construct(private OrApiTokenValidator $validator)
     {
     }
@@ -21,9 +23,14 @@ class RequireOrBearerToken
             return $this->unauthorized('Missing bearer token.');
         }
 
-        if (! $this->validator->isValid($token)) {
+        $user = $this->validator->resolveUser($token);
+
+        if ($user === null) {
             return $this->unauthorized('Invalid API token.');
         }
+
+        $request->attributes->set(self::REQUEST_USER_KEY, $user);
+        $request->setUserResolver(static fn () => $user);
 
         return $next($request);
     }

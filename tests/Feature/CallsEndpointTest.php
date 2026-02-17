@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\OrApiTokenValidator;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Mockery;
@@ -10,6 +11,7 @@ use Tests\TestCase;
 
 class CallsEndpointTest extends TestCase
 {
+    use RefreshDatabase;
     protected function setUp(): void
     {
         parent::setUp();
@@ -32,13 +34,50 @@ class CallsEndpointTest extends TestCase
 
     public function test_or_calls_reject_invalid_token(): void
     {
-        $this->mockTokenValidator(fn () => false);
+        $this->mockTokenValidator(static fn (string $token): ?object => null);
 
         $response = $this->withHeaders($this->authorizedHeaders())
             ->getJson('/or/v1/calls?collection=demo');
 
         $response->assertStatus(401)
             ->assertJsonFragment(['error' => 'unauthorized']);
+    }
+
+    public function test_activity_log_records_denied_requests(): void
+    {
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.25'])
+            ->withHeaders([
+                'User-Agent' => 'phpunit-denied-agent',
+            ])
+            ->getJson('/or/v1/calls');
+
+        $this->assertDatabaseHas('activity_logs', [
+            'endpoint' => 'GET /or/v1/calls',
+            'status' => 'denied',
+            'email' => null,
+            'name' => null,
+            'ip_address' => '192.0.2.25',
+            'user_agent' => 'phpunit-denied-agent',
+        ]);
+    }
+
+    public function test_activity_log_records_invalid_requests_with_user_context(): void
+    {
+        $this->withHeaders(array_merge($this->authorizedHeaders(), [
+            'X-Forwarded-For' => '203.0.113.10, 10.0.0.1',
+            'User-Agent' => 'phpunit-invalid-agent',
+        ]))
+            ->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])
+            ->getJson('/or/v1/calls');
+
+        $this->assertDatabaseHas('activity_logs', [
+            'endpoint' => 'GET /or/v1/calls',
+            'status' => 'invalid',
+            'email' => 'api@example.com',
+            'name' => 'Api User',
+            'ip_address' => '203.0.113.10',
+            'user_agent' => 'phpunit-invalid-agent',
+        ]);
     }
 
     public function test_it_requires_collection_param(): void
@@ -233,11 +272,23 @@ class CallsEndpointTest extends TestCase
         rmdir($directory);
     }
 
-    private function mockTokenValidator(?callable $callback = null): void
+    /**
+     * @param (callable(string $token): ?object)|null $resolver
+     */
+    private function mockTokenValidator(?callable $resolver = null): void
     {
+        $resolver ??= static fn (string $token): ?object => (object) [
+            'user_id' => 1,
+            'email' => 'api@example.com',
+            'name' => 'Api User',
+        ];
+
         $mock = Mockery::mock(OrApiTokenValidator::class);
+        $mock->shouldReceive('resolveUser')
+            ->andReturnUsing(static fn (string $token) => $resolver($token));
+
         $mock->shouldReceive('isValid')
-            ->andReturnUsing($callback ?? static fn () => true);
+            ->andReturnUsing(static fn (string $token) => $resolver($token) !== null);
 
         $this->app->instance(OrApiTokenValidator::class, $mock);
     }
