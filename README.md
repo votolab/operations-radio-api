@@ -1,59 +1,111 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Operations Radio API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+All endpoints respond with JSON and require authenticated access.
 
-## About Laravel
+## Base URL & Versioning
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Base URL: `https://api.votolab.com`
+- Current version prefix: `/or/v1`
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Every example below uses the fully qualified URL so you can copy commands directly.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Authentication
 
-## Learning Laravel
+- Supply an `Authorization: Bearer <token>` header on every request.
+- Tokens are provisioned in the Somerville OpsRadio portal under **Settings → API Keys** (`https://somerville.votolab.com`).
+- Tokens map to API-specific roles. Requests with a missing or invalid token receive `401 Unauthorized` with an `unauthorized` error payload.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Endpoint Summary
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `https://api.votolab.com/or/v1/calls` | List the most recent calls in a collection, optionally filtering channels and transcription formats. |
 
-## Laravel Sponsors
+Currently the calls feed is the only public endpoint.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Calls Feed
 
-### Premium Partners
+```
+GET https://api.votolab.com/or/v1/calls?collection={collection_tag}
+```
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+Returns the latest calls first with cursor-based pagination. 
 
-## Contributing
+### Query Parameters
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `collection` | string | Yes | Requests without this field return `422` with `collection is required`. Only `somerville` is currently accepted. |
+| `channel` | string, comma-separated list, or repeated parameter | No | Limits results to specific channel. Allowed values: `spd`, `sfd`, `sfd2`. Unknown channels return `422` with `invalid channel`. Omit to see every channel. |
+| `type` | string, comma-separated list, or repeated parameter | No | Controls which transcript formats are returned per call. Valid values are `text`, `json`, `html`. Defaults to `text` when omitted. Invalid values return `422` with `invalid type`. |
+| `limit` | integer | No | Page size (newest first). Minimum `1`, maximum equals the server-side configured max. Larger requests are clamped to that max. |
+| `cursor` | opaque string | No | Cursor returned by the previous page. When omitted, the first page (latest calls) is returned. |
 
-## Code of Conduct
+Notes:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+- Pass repeated parameters (`?type=text&type=json`) or comma-separated lists (`?type=text,json`); both forms are accepted for `type` and `channel`.
+- Only transcript fields requested via `type` are included in the payload, reducing response size when you only need summaries.
 
-## Security Vulnerabilities
+### Successful Response
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```json
+{
+	"data": [
+		{
+			"id": 49321,
+			"created_at": "2026-02-16T22:13:07Z",
+			"call_start_time": "2026-02-16T22:12:44Z",
+			"collection": "somerville",
+			"channel": "sfd",
+			"transcription_ready": true,
+			"transcription_text": "Officer reports cleared scene.",
+			"transcription_json": "{\"utterances\":[...]}"
+		}
+	],
+	"limit": 5,
+	"has_more": true,
+	"next_cursor": "eyJpZCI6NDkyNzMsImMiOiIyMDI2LTAyLTE2V...",
+	"links": {
+		"next": "https://api.votolab.com/or/v1/calls?collection=somerville&limit=5&cursor=eyJpZCI6..."
+	}
+}
+```
 
-## License
+Field reference:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- `id`: Internal audio row identifier.
+- `created_at`: Ingest timestamp (EST) when the call was stored.
+- `call_start_time`: Original start timestamp (EST) reported by the radio recorder.
+- `collection` / `channel`: Echo of the filters applied so you can correlate cross-page.
+- `transcription_ready`: `true` when a transcript record exists for the call.  If false, the audio may still be transcribing.
+- `transcription_text` / `transcription_json` / `transcription_html`: Included only when the value was requested via the `type` parameter and exists for the latest transcript version of that call.
+- `limit`: Effective limit applied after clamping.
+- `has_more`: Indicates whether another page is available.
+- `next_cursor`: Opaque cursor token to pass back as `cursor`.
+- `links.next`: Fully-qualified URL for the next page (auto-generated with the current query parameters and clamped limit). Null when `has_more` is `false`.
+
+### Pagination & Ordering
+
+- Calls are sorted by `created_at` (descending) and tie-broken by `id`, ensuring stable cursor pagination.
+- The `limit` you request is stored in the `links.next` URL to keep page sizes consistent.
+
+### Sample cURL
+
+```bash
+curl \
+	-H "Authorization: Bearer YOUR_TOKEN_FROM_SETTINGS" \
+	"https://api.votolab.com/or/v1/calls?collection=somerville&type=text,json&limit=5"
+```
+
+Replace `YOUR_TOKEN_FROM_SETTINGS` with the key copied from **Settings → API Keys** inside `somerville.votolab.com`.
+
+### Error Payloads
+
+| HTTP Status | When it happens | Example body |
+| --- | --- | --- |
+| 401 | Missing or invalid bearer token | `{ "error": "unauthorized", "message": "Invalid API token." }` |
+| 404 | Unknown `collection` | `{ "error": "not a valid collection" }` |
+| 422 | Missing required params or invalid filters | `{ "error": "invalid type", "message": "Unknown transcription type(s): foo" }` |
+
+Errors always include an `error` code and, when useful, an explanatory `message` plus additional context such as `invalid_types` or `invalid_channels`.
+

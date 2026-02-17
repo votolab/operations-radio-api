@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+#
+# Quick shortcut to run the production deploy script from the project root.
+# Usage:
+#   ./push
+#
+# The script resolves its own directory so it works whether executed via ./push
+# from the repo root or when the repo root is added to your PATH.
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+exec sh "$SCRIPT_DIR/deploy/deploy_prod.sh" "$@"

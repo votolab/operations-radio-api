@@ -9,6 +9,7 @@ MAINTENANCE_MESSAGE="The API should be back shortly.  ETA < 15 minutes."
 # If your web server user isn't www-data, change it below (e.g., nginx, apache)
 WEB_USER="www-data"
 WEB_GROUP="www-data"
+RUN_DB_SEED="${RUN_DB_SEED:-false}"
 
 
 # Go to the Laravel project directory
@@ -40,16 +41,28 @@ echo "=== Rendering maintenance page with production environment ==="
 if [ -f storage/framework/down ]; then
   sudo rm -f storage/framework/down || true
 fi
-# Use the MAINTENANCE_MESSAGE defined earlier (don't hard-code a new message here).
-# Inject it into the environment for this single command so php artisan can read it.
-MAINTENANCE_MESSAGE="$MAINTENANCE_MESSAGE" php artisan down --render="maintenance" --status=503 --retry=60 || true
+
+MAINTENANCE_VIEW_PATH="resources/views/maintenance.blade.php"
+if [ -f "$MAINTENANCE_VIEW_PATH" ]; then
+  # Use the MAINTENANCE_MESSAGE defined earlier (don't hard-code a new message here).
+  # Inject it into the environment for this single command so php artisan can read it.
+  MAINTENANCE_MESSAGE="$MAINTENANCE_MESSAGE" php artisan down --render="maintenance" --status=503 --retry=60 || true
+else
+  echo "=== Maintenance view not found; falling back to default maintenance page ==="
+  php artisan down --status=503 --retry=60 || true
+fi
  
 echo "=== Installing dependencies ==="
 composer install --no-dev --optimize-autoloader
 
 # Install JS dependencies and build (if applicable)
 if [ -f package.json ]; then
-  npm ci
+  if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
+    npm ci
+  else
+    echo "=== package-lock.json not found; using npm install instead of npm ci ==="
+    npm install
+  fi
   npm run build
 fi
 
@@ -64,8 +77,12 @@ php artisan event:clear || true
 echo "=== Running database migrations ==="
 php artisan migrate --force
 
-echo "=== Seeding database (roles, etc.) ==="
-php artisan db:seed --force
+if [ "$RUN_DB_SEED" = "true" ]; then
+  echo "=== Seeding database (roles, etc.) ==="
+  php artisan db:seed --force
+else
+  echo "=== Skipping database seeding (set RUN_DB_SEED=true to enable) ==="
+fi
 
 echo "=== Clearing old caches ==="
 php artisan cache:clear
