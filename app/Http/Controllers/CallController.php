@@ -253,7 +253,7 @@ class CallController extends Controller
 
     private function resolveMediaRoot(): ?string
     {
-        $mediaRoot = env('MEDIA_ROOT');
+        $mediaRoot = config('media.root');
 
         if (! is_string($mediaRoot) || trim($mediaRoot) === '') {
             return null;

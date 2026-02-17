@@ -186,35 +186,15 @@ class CallsEndpointTest extends TestCase
             $this->fail('Unable to create temporary media root.');
         }
 
-        $original = $this->setMediaRootEnv($mediaRoot);
+        $original = config('media.root');
+        config(['media.root' => $mediaRoot]);
 
         return [$mediaRoot, $original];
     }
 
-    private function setMediaRootEnv(string $mediaRoot): ?string
-    {
-        $current = env('MEDIA_ROOT');
-        $original = $current === null ? null : (string) $current;
-
-        putenv('MEDIA_ROOT='.$mediaRoot);
-        $_ENV['MEDIA_ROOT'] = $mediaRoot;
-        $_SERVER['MEDIA_ROOT'] = $mediaRoot;
-
-        return $original;
-    }
-
     private function restoreMediaRoot(?string $original): void
     {
-        if ($original === null) {
-            putenv('MEDIA_ROOT');
-            unset($_ENV['MEDIA_ROOT'], $_SERVER['MEDIA_ROOT']);
-
-            return;
-        }
-
-        putenv('MEDIA_ROOT='.$original);
-        $_ENV['MEDIA_ROOT'] = $original;
-        $_SERVER['MEDIA_ROOT'] = $original;
+        config(['media.root' => $original]);
     }
 
     private function createMediaFile(string $mediaRoot, string $relativePath, string $contents): string
