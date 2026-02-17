@@ -1,0 +1,353 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "OpsRadio Call API",
+    "version": "1.0.0",
+    "description": "OpenAPI specification for the OpsRadio call listing endpoint exposed under the `/or/v1` namespace."
+  },
+  "servers": [
+    {
+      "url": "{app_url}",
+      "description": "Base application URL as configured by APP_URL or app_url.",
+      "variables": {
+        "app_url": {
+          "default": "https://example.com"
+        }
+      }
+    }
+  ],
+  "tags": [
+    {
+      "name": "Calls",
+      "description": "Operations that query monitored calls and their transcripts."
+    }
+  ],
+  "paths": {
+    "/or/v1/calls": {
+      "get": {
+        "tags": [
+          "Calls"
+        ],
+        "summary": "List calls",
+        "operationId": "listCalls",
+        "description": "Retrieves the newest calls for a collection and optionally filters by channels or transcript payload formats. Results are returned in reverse chronological order and page forward using opaque cursors.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CollectionParam"
+          },
+          {
+            "$ref": "#/components/parameters/ChannelParam"
+          },
+          {
+            "$ref": "#/components/parameters/TypeParam"
+          },
+          {
+            "$ref": "#/components/parameters/LimitParam"
+          },
+          {
+            "$ref": "#/components/parameters/CursorParam"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calls page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntityError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "parameters": {
+      "CollectionParam": {
+        "name": "collection",
+        "in": "query",
+        "required": true,
+        "description": "Collection tag to query. The value must correspond to an existing `sources.collection_tag`.",
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "ChannelParam": {
+        "name": "channel",
+        "in": "query",
+        "required": false,
+        "description": "Optional list of channel tags to include. Repeat the parameter or provide a comma-separated list. Unknown channel tags raise a validation error.",
+        "style": "form",
+        "explode": true,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "TypeParam": {
+        "name": "type",
+        "in": "query",
+        "required": false,
+        "description": "Transcript payload formats to embed in each call. Accepts `text`, `json`, and/or `html`. Defaults to `text` when omitted.",
+        "style": "form",
+        "explode": true,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "text",
+              "json",
+              "html"
+            ]
+          },
+          "maxItems": 3
+        }
+      },
+      "LimitParam": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Maximum number of rows to return. The value is clamped to the configured `API_MAX_PAGE_SIZE` (default 10).",
+        "schema": {
+          "type": "integer",
+          "format": "int32",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 10
+        }
+      },
+      "CursorParam": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque cursor supplied by `next_cursor` to fetch the subsequent page.",
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "schemas": {
+      "Call": {
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "call_start_time",
+          "collection",
+          "channel",
+          "transcription_ready"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Server timestamp when the audio row was recorded."
+          },
+          "call_start_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp when the audio started on the source recorder."
+          },
+          "collection": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "transcription_ready": {
+            "type": "boolean",
+            "description": "Indicates whether at least one transcript version exists for the call."
+          },
+          "transcription_text": {
+            "type": "string",
+            "nullable": true,
+            "description": "Latest transcript rendered as plain text when `type=text` is requested."
+          },
+          "transcription_json": {
+            "type": "string",
+            "nullable": true,
+            "description": "Raw JSON blob stored for the latest transcript when `type=json` is requested."
+          },
+          "transcription_html": {
+            "type": "string",
+            "nullable": true,
+            "description": "Latest transcript rendered as HTML when `type=html` is requested."
+          }
+        }
+      },
+      "PaginationLinks": {
+        "type": "object",
+        "properties": {
+          "next": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Absolute link to the next page when `has_more` is true."
+          }
+        }
+      },
+      "CallListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "limit",
+          "has_more",
+          "next_cursor",
+          "links"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Call"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Opaque cursor to request the next page, or `null` when pagination is finished."
+          },
+          "links": {
+            "$ref": "#/components/schemas/PaginationLinks"
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "invalid_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "invalid_channels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          }
+        }
+      }
+    },
+    "responses": {
+      "UnauthorizedError": {
+        "description": "Missing or invalid bearer token.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "error": "unauthorized",
+              "message": "Missing or invalid bearer token."
+            }
+          }
+        }
+      },
+      "NotFoundError": {
+        "description": "Requested collection or resource was not found.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "error": "not a valid collection"
+            }
+          }
+        }
+      },
+      "UnprocessableEntityError": {
+        "description": "Request parameters failed validation.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "examples": {
+              "missingCollection": {
+                "summary": "Collection is required",
+                "value": {
+                  "error": "collection is required"
+                }
+              },
+              "invalidTypes": {
+                "summary": "Invalid transcript types",
+                "value": {
+                  "error": "invalid type",
+                  "message": "Unknown transcription type(s): foo",
+                  "invalid_types": [
+                    "foo"
+                  ]
+                }
+              },
+              "invalidChannels": {
+                "summary": "Invalid channels",
+                "value": {
+                  "error": "invalid channel",
+                  "message": "Unknown channel tag(s): bad-channel",
+                  "invalid_channels": [
+                    "bad-channel"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
