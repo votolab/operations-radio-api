@@ -37,7 +37,7 @@ Returns the latest calls first with cursor-based pagination.
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
 | `collection` | string | Yes | Requests without this field return `422` with `collection is required`. Only `somerville` is currently accepted. |
-| `channel` | string, comma-separated list, or repeated parameter | No | Limits results to specific channel. Allowed values: `spd`, `sfd`, `sfd2`. Unknown channels return `422` with `invalid channel`. Omit to see every channel. |
+| `channel` | string, comma-separated list, or repeated parameter | No | Limits results to specific channel. Allowed values: `spd`, `sfd`, `sfdch2`. Unknown channels return `422` with `invalid channel`. Omit to see every channel. |
 | `type` | string, comma-separated list, or repeated parameter | No | Controls which transcript formats are returned per call. Valid values are `text`, `json`, `html`. Defaults to `text` when omitted. Invalid values return `422` with `invalid type`. |
 | `limit` | integer | No | Page size (newest first). Minimum `1`, maximum equals the server-side configured max. Larger requests are clamped to that max. |
 | `cursor` | opaque string | No | Cursor returned by the previous page. When omitted, the first page (latest calls) is returned. |
