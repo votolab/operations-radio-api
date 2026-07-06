@@ -13,7 +13,7 @@ RUN_DB_SEED="${RUN_DB_SEED:-false}"
 
 
 # Go to the Laravel project directory
-cd /var/www/prod/operations_radio/ops_radio_api || exit 1
+cd /home/sysop/prod/or-api || exit 1
 
 echo "=== Fixing permissions for storage and cache ==="
 # Best practice: make the web group own these, and grant group rwx
@@ -28,10 +28,10 @@ echo "=== Putting app in maintenance mode (fast) ==="
 php artisan down --retry=60 || true
 
 echo "=== Pulling latest code ==="
-git pull origin main
+git pull origin proxmox
 
 echo "=== Setting .env file (FROM LOCAL DEV to PROD)  ==="
-cp /home/dave/projects/opsradio/or_api/deploy/.env.production /var/www/prod/operations_radio/ops_radio_api/.env
+cp /home/sysop/dev/or-api/deploy/.env.production /home/sysop/prod/or-api/.env
 
 
 # Re-render maintenance page now that the production .env and latest code are in place.
