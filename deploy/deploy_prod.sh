@@ -16,9 +16,11 @@ RUN_DB_SEED="${RUN_DB_SEED:-false}"
 cd /home/sysop/prod/or-api || exit 1
 
 echo "=== Fixing permissions for storage and cache ==="
-# Best practice: make the web group own these, and grant group rwx
+# Best practice: make the web group own these, keep directories traversable,
+# and avoid adding execute bits to tracked placeholder files like .gitignore.
 sudo chown -R :"$WEB_GROUP" storage bootstrap/cache || true
-sudo chmod -R ug+rwx storage bootstrap/cache || true
+find storage bootstrap/cache -type d -exec sudo chmod 2775 {} + || true
+find storage bootstrap/cache -type f -exec sudo chmod 664 {} + || true
 # If your environment prefers web user ownership, uncomment the following line instead:
 # sudo chown -R "$WEB_USER":"$WEB_GROUP" storage bootstrap/cache || true
 
