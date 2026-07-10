@@ -11,7 +11,8 @@ class CallController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $collection = $request->query('collection');
+        $collection = trim((string) $request->query('collection', ''));
+        $normalizedCollection = strtolower($collection);
         $channelParam = $request->query('channel');
         $typeParam = $request->query('type');
         $cursor = $request->query('cursor');
@@ -65,7 +66,7 @@ class CallController extends Controller
 
         $collectionExists = DB::connection($connection)
             ->table('sources')
-            ->where('collection_tag', $collection)
+            ->whereRaw('LOWER(collection_tag) = ?', [$normalizedCollection])
             ->exists();
 
         if (! $collectionExists) {
@@ -81,6 +82,7 @@ class CallController extends Controller
         )
             ->map(static fn ($channel) => trim((string) $channel))
             ->filter(static fn ($channel) => $channel !== '')
+            ->map(static fn ($channel) => strtolower($channel))
             ->unique()
             ->values()
             ->all();
@@ -88,8 +90,9 @@ class CallController extends Controller
         if (! empty($channelFilters)) {
             $existingChannels = DB::connection($connection)
                 ->table('sources')
-                ->where('collection_tag', $collection)
-                ->whereIn('channel_tag', $channelFilters)
+                ->whereRaw('LOWER(collection_tag) = ?', [$normalizedCollection])
+                ->whereIn(DB::raw('LOWER(channel_tag)'), $channelFilters)
+                ->selectRaw('LOWER(channel_tag) as channel_tag')
                 ->pluck('channel_tag')
                 ->unique()
                 ->values()
@@ -118,10 +121,10 @@ class CallController extends Controller
             ])
             ->join('sources', 'sources.id', '=', 'audio.source_id')
             ->whereNull('audio.archived_at')
-            ->where('sources.collection_tag', $collection);
+            ->whereRaw('LOWER(sources.collection_tag) = ?', [$normalizedCollection]);
 
         if (! empty($channelFilters)) {
-            $audioQuery->whereIn('sources.channel_tag', $channelFilters);
+            $audioQuery->whereIn(DB::raw('LOWER(sources.channel_tag)'), $channelFilters);
         }
 
         $audioPaginator = $audioQuery
