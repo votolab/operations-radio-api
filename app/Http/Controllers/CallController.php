@@ -16,7 +16,7 @@ class CallController extends Controller
         $channelParam = $request->query('channel');
         $typeParam = $request->query('type');
         $cursor = $request->query('cursor');
-        $maxPageSize = (int) env('API_MAX_PAGE_SIZE', 10);
+        $maxPageSize = (int) config('app.api_max_page_size', 10);
         $maxPageSize = $maxPageSize > 0 ? $maxPageSize : 10;
         $requestedLimit = $request->query('limit');
         $limit = is_numeric($requestedLimit) ? (int) $requestedLimit : $maxPageSize;
