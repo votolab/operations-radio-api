@@ -30,7 +30,7 @@ echo "=== Putting app in maintenance mode (fast) ==="
 php artisan down --retry=60 || true
 
 echo "=== Pulling latest code ==="
-git pull origin proxmox
+git pull origin main
 
 echo "=== Setting .env file (FROM LOCAL DEV to PROD)  ==="
 cp /home/sysop/dev/or-api/deploy/.env.production /home/sysop/prod/or-api/.env
